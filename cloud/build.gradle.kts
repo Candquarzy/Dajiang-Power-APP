@@ -6,7 +6,10 @@ plugins {
 android {
     namespace = "io.github.powerlite.cloud"
     compileSdk = 36
-    defaultConfig { minSdk = 28 }
+    defaultConfig {
+        minSdk = 28
+        testInstrumentationRunner = "io.github.powerlite.cloud.LoopbackCheck"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

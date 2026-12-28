@@ -14,6 +14,39 @@
 - `TelemetryTest` 检查字段单位、缺失值、设备筛选、乱序和重复报告。字段假设参考[社区只读项目的初代 Power 1000 说明](https://github.com/trfr3ak/dji-power-home-assistant)。V2 仍需用经授权的样本核对结构、单位、设备标识与更新语义。
 - `CloudSessionTest` 用本地设备替身验证取消、并发、超时、拒绝、错设备、状态过期、回读确认。此库不会发送未经实现的网络请求，也不会操作物理设备。
 
+## Android 真机 HTTPS 联调
+
+`LoopbackCheck` 使用独立测试包运行在 Android 手机上。`tools/verify_cloud.py` 在开发电脑的 127.0.0.1 上运行临时 TLS 服务，通过 ADB 反向端口转发和手机通信。测试包只连接转发到本机的地址，临时证书只用于测试连接，不修改系统信任设置。
+
+服务代替浏览器授权页面返回测试回调。手机通过 AppAuth 完成授权码交换，服务校验 PKCE，随后手机筛选设备、读取状态、请求虚拟 AC 开关、核实回读并退出。此验证没有访问 DJI、验证浏览器 App Link 或操作物理负载。测试接口路径和数据均为本项目自定义。
+
+准备 Python 3、OpenSSL 3、ADB 以及已授权调试的手机。若 OpenSSL 不在 PATH，可给脚本传入 `--openssl` 和可执行文件路径。
+
+```powershell
+$serial = Read-Host 'ADB serial'
+.\gradlew.bat :cloud:assembleDebugAndroidTest
+if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+adb -s $serial install -t cloud/build/outputs/apk/androidTest/debug/cloud-debug-androidTest.apk
+if ($LASTEXITCODE -ne 0) { throw 'Test APK installation failed' }
+try {
+    python tools/verify_cloud.py --serial $serial
+    if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }
+} finally {
+    adb -s $serial uninstall io.github.powerlite.cloud.test
+}
+```
+
+每个用例单独授权，服务端检查只收到一次写入。读取次数包含写入前的一次状态查询。
+
+| 测试服务行为 | 预期结果 | 状态读取次数 |
+|---|---|---:|
+| 立即执行 | CONFIRMED | 2 |
+| 明确拒绝 | REFUSED | 1 |
+| 受理后状态未改变 | UNKNOWN | 9 |
+| 第三次回读才生效 | CONFIRMED | 4 |
+| 返回其他设备的回执 | UNKNOWN | 1 |
+| 接收写入后丢失应答 | UNKNOWN | 1 |
+
 ## 接入边界
 
 [大疆上云 API 产品支持表](https://developer.dji.com/doc/cloud-api-tutorial/cn/overview/product-support.html) 中的移动电源条目依赖 DJI O4 地面站。[大疆 SDK 团队](https://github.com/dji-sdk/Mobile-SDK-Android-V5/issues/614) 表示 MSDK 不支持 Power 1000 V2。两者均未给出已绑定 DJI Home 个人账号的访问授权方式。
