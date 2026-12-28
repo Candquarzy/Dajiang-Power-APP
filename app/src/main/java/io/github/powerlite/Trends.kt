@@ -122,11 +122,15 @@ fun Trends(records: List<Reading> = emptyList()) {
                 if (demo || output) series(blue) { it.outputWh }
             }
         }
-        val fmt = DateTimeFormatter.ofPattern(if (period == Period.LIVE) "HH:mm" else "MM/dd HH:mm").withZone(zone)
+        val fmt = DateTimeFormatter.ofPattern(when {
+            period != Period.LIVE -> "MM/dd HH:mm"
+            demo -> "HH:mm"
+            else -> "HH:mm:ss"
+        }).withZone(zone)
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(fmt.format(Instant.ofEpochSecond(bins.first().start)), fontSize = 11.sp)
             Text(when(period) {
-                Period.LIVE -> if (demo) "近 1 小时" else "采样末 2 分钟"
+                Period.LIVE -> if (demo) "近 1 小时" else "最后 2 分钟"
                 Period.DAY -> if (demo) "今天" else "采样日"
                 Period.WEEK -> if (demo) "本周" else "采样周"
                 Period.MONTH -> if (demo) "本月" else "采样月"
@@ -134,7 +138,9 @@ fun Trends(records: List<Reading> = emptyList()) {
             }, fontSize = 12.sp)
             Text(fmt.format(Instant.ofEpochSecond(now)), fontSize = 11.sp)
         }
-        fun format(wh: Double) = String.format(Locale.ROOT, "%.3f 度", wh / 1000)
+        fun format(wh: Double) = if (!demo && wh < 100) {
+            String.format(Locale.ROOT, "%.3f Wh", wh)
+        } else String.format(Locale.ROOT, "%.3f 度", wh / 1000)
         if (demo || output) Metric("用电量 · 总输出", format(bins.sumOf { it.outputWh }))
         if (demo || !output) Metric("输入电量", format(bins.sumOf { it.inputWh }))
         Text(if (demo) "模拟历史 · UTC+8" else "仅估算已记录时段 · 共 ${seconds} 秒 · UTC+8",
