@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Power Lite · 首页交互预览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eaf0f3;color:#152832;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:480px;margin:auto;padding:22px 14px 50px}
+header,.row,.title,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin:0 4px 16px}strong{font-size:18px}small,footer{color:#586e79;font-size:12px}
+button{font:inherit;font-size:14px;cursor:pointer;border:0;border-radius:12px;padding:9px 11px;color:#075c59;background:#e6f5f2}
+button:disabled{opacity:.45;cursor:default}
+article,section,dialog{border:0;border-radius:21px;padding:17px;background:white;margin-bottom:12px;box-shadow:0 3px 14px #29475908}
+section{background:linear-gradient(125deg,#102e36,#174e51);color:white;padding:21px}
+section small{color:#c2e1e1}section b{font-size:25px}section .pct{font-size:54px;letter-spacing:-2px;line-height:1.2;color:#8ff6ce}
+.power{border-top:1px solid #ffffff30;margin-top:17px;padding-top:14px;display:grid;grid-template-columns:1fr 1fr}
+.power div+div{padding-left:22px;border-left:1px solid #ffffff30}
+.row{margin:10px 0}.title{margin-bottom:10px}
+.grip{flex:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:16px;font-weight:650;padding:6px 0}
+.grip:before{content:'⠿';color:#859ba5;margin-right:9px}
+.hide{background:transparent;color:#566975;padding:5px}
+article.moving{outline:2px solid #078471;opacity:.8;box-shadow:0 10px 25px #15283230}
+nav{display:flex;gap:3px;background:#f0f4f6;padding:4px;border-radius:14px}
+nav button{flex:1;color:#47616a;background:transparent;padding:6px 0}
+nav .selected{background:white;color:#093c3d;font-weight:bold;box-shadow:0 1px 4px #102e3615}
+svg{width:100%;display:block;margin:5px 0}svg text{fill:#607782;font-size:10px}
+.teal{color:#007f69}.blue{color:#375aca}
+dialog{width:min(92vw,420px);margin:auto;color:inherit}
+dialog::backdrop{background:#122c3c70}input[type=checkbox]{accent-color:#007e72;width:19px;height:19px}
+label{display:flex;align-items:center;gap:6px}input[type=range]{width:100%;accent-color:#007e72}
+footer{margin:8px 3px 12px}.ports{text-align:center;display:flex;justify-content:space-around;padding:12px 0;background:#f4f7f8;border-radius:12px}
+</style>
+<main>
+<header><div><strong>DJI Power 1000 V2</strong><br><small>Power Lite · 模拟数据 · 未连接设备</small></div><button id="settings">设置</button></header>
+<section>
+<div class="row"><b class="pct">77%</b><div style="text-align:right">28.1 °C<br><small>AC 已开启 · 197 W</small></div></div>
+<small>剩余可用时间　99 小时 0 分钟</small>
+<div class="power"><div><small>总输入</small><br><b>228 W</b></div><div><small>总输出</small><br><b>197 W</b></div></div>
+</section>
+<footer>长按标题拖动 · 隐藏不影响供电<button id="manage">管理卡片</button></footer>
+<div id="cards"></div>
+</main>
+<dialog id="sheet"></dialog>
+<script>
+const el=id=>document.getElementById(id), sheet=el('sheet'), cards=el('cards')
+const names=['功率趋势','交流电','USB 输出','SDC 接口']
+const initial=()=>({order:[0,1,2,3],hidden:[]})
+let layout=initial(), period=0
+try{layout=JSON.parse(localStorage.getItem('lite-preview-v1'))||initial()}catch{}
+function save(){try{localStorage.setItem('lite-preview-v1',JSON.stringify(layout))}catch{}}
+function ports(labels){return '<div class="ports">'+labels.map(x=>'<div><small>'+x+'</small><br>— W</div>').join('')+'</div>'}
+const bodies=['<div id="plot"></div>','<div class="row">AC 输入合计 <b>228 W</b></div><div class="row">AC 输出合计 <b>197 W</b></div>',ports(['A1','A2','C1','C2']),ports(['SDC 1','SDC 2'])]
+// 同一份分钟样本汇总所有区间，示例时间固定为 12 月 27 日结束时。
+const minutes=88*1440
+const samples=Array.from({length:minutes},(_,i)=>{
+ const output=165+32*Math.sin(i*.47)+21*Math.cos(i*2.3)+17*Math.sin(i*.95)+25*Math.cos(i*Math.PI/720)+17*Math.sin(i/2400)+12*Math.cos(i/9700)
+ return [output+20+14*Math.cos(i*.7),output]
+})
+samples[minutes-1]=[228,197]
+function aggregate(lengths){
+ let start=minutes-lengths.reduce((n,h)=>n+h,0)
+ return lengths.map(length=>{
+  const totals=[0,0]
+  for(let i=start;i<start+length;i++){
+   totals[0]+=samples[i][0]
+   totals[1]+=samples[i][1]
+  }
+  start+=length
+  return totals.map(w=>w/length)
+ })
+}
+function graph(){
+ const target=el('plot')
+ if(!target)return
+ const tabs=['实时','日','周','月','累计']
+ const [n,h,caption,labels]=[
+  [60,1/60,'近 1 小时',['60 分前','30 分前','现在']],
+  [24,1,'12 月 27 日',['00 时','12 时','24 时']],
+  [7,24,'12 月 21 日至 27 日',['周一','周四','周日']],
+  [30,24,'11 月',['1 日','15 日','30 日']],
+  [3,0,'10 月至 12 月 27 日',['10 月','11 月','12 月']]
+ ][period]
+ const values=aggregate(h?Array(n).fill(h*60):[31*1440,30*1440,27*1440])
+ const input=values.map(v=>v[0]),output=values.map(v=>v[1])
+ const energy=arr=>(arr.reduce((s,v,i)=>s+v*(h||[744,720,648][i]),0)/1000).toFixed(2)
+ const line=(arr,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linejoin="round" points="'+arr.map((v,i)=>(34+i*304/(n-1))+','+(138-v*.4)).join(' ')+'"/>'
+ const grid=[0,100,200,300].map(v=>'<path stroke="#e0e8eb" d="M34 '+(138-v*.4)+'h304"/><text x="2" y="'+(142-v*.4)+'">'+v+'</text>').join('')
+ const axis=labels.map((s,i)=>'<text x="'+(34+i*152)+'" y="158" text-anchor="'+['start','middle','end'][i]+'">'+s+'</text>').join('')
+ target.innerHTML='<nav>'+tabs.map((s,i)=>'<button class="'+(i===period?'selected':'')+'">'+s+'</button>').join('')+'</nav>'+
+ '<div class="row"><small>'+caption+'</small><small><span class="teal">● 输入</span>　<span class="blue">● 输出</span>　W</small></div>'+
+ '<svg viewBox="0 0 348 166" role="img" aria-label="模拟输入输出功率曲线">'+grid+line(input,'#008571')+line(output,'#4765dc')+axis+'</svg>'+
+ '<div class="row"><small>用电量（总输出）</small><strong>'+energy(output)+' 度</strong></div>'+
+ '<div class="row"><small>输入电量</small><b>'+energy(input)+' 度</b></div><small>模拟区间均值 · 1 度 = 1 kWh</small>'
+ target.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{period=i;graph()})
+}
+function toggle(id){
+ layout.hidden=layout.hidden.includes(id)?layout.hidden.filter(x=>x!==id):layout.hidden.concat(id)
+ render()
+}
+function render(){
+ cards.replaceChildren()
+ for(const id of layout.order){
+  if(layout.hidden.includes(id))continue
+  const a=document.createElement('article')
+  a.dataset.id=id
+  a.innerHTML='<div class="title"><div class="grip">'+names[id]+'</div><button class="hide">隐藏</button></div>'+bodies[id]
+  a.querySelector('button').onclick=()=>toggle(id)
+  const handle=a.querySelector('.grip')
+  handle.oncontextmenu=e=>e.preventDefault()
+  handle.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary)return
+   handle.setPointerCapture(e.pointerId)
+   const original=layout.order.slice()
+   let timer=setTimeout(()=>a.classList.add('moving'),350)
+   handle.onpointermove=m=>{
+    if(!a.classList.contains('moving')){
+     if(Math.abs(m.clientY-e.clientY)>10)clearTimeout(timer)
+     return
+    }
+    if(m.clientY<60||m.clientY>innerHeight-60)scrollBy(0,m.clientY<60?-18:18)
+    const other=document.elementFromPoint(m.clientX,m.clientY)?.closest('article')
+    if(!other||other===a)return
+    const r=other.getBoundingClientRect(), j=layout.order.indexOf(+other.dataset.id), i=layout.order.indexOf(id)
+    if((j>i&&m.clientY<r.top+r.height/2)||(j<i&&m.clientY>r.top+r.height/2))return
+    layout.order.splice(i,1);layout.order.splice(j,0,id)
+    const sorted=layout.order.map(k=>cards.querySelector('[data-id="'+k+'"]')).filter(Boolean)
+    for(const item of sorted.slice(0,sorted.indexOf(a)))a.before(item)
+    for(const item of sorted.slice(sorted.indexOf(a)+1).reverse())a.after(item)
+   }
+   handle.onlostpointercapture=()=>{clearTimeout(timer);handle.onpointermove=null;a.classList.remove('moving');save()}
+   handle.onpointercancel=()=>{clearTimeout(timer);layout.order=original;render()}
+  }
+  cards.append(a)
+ }
+ if(!cards.children.length)cards.innerHTML='<article>卡片已隐藏，可通过「管理卡片」恢复。</article>'
+ graph();save()
+}
+function modal(title,body){
+ sheet.innerHTML='<div class="title"><strong>'+title+'</strong><button id="closeSheet">完成</button></div>'+body
+ el('closeSheet').onclick=()=>sheet.close()
+ if(!sheet.open)sheet.showModal()
+}
+function manage(){
+ modal('管理卡片','<small>勾选显示，取消勾选隐藏。仅影响当前布局。</small><div id="list"></div><button id="reset">恢复默认布局</button>')
+ layout.order.forEach((id,i)=>{
+  const row=document.createElement('div')
+  row.className='row'
+  row.innerHTML='<label><input type="checkbox">'+names[id]+'</label><div><button>上移</button> <button>下移</button></div>'
+  const check=row.querySelector('input')
+  check.checked=!layout.hidden.includes(id)
+  check.onchange=()=>toggle(id)
+  row.querySelectorAll('button').forEach((b,k)=>{
+   const j=i+(k?1:-1)
+   b.disabled=j<0||j>=names.length
+   b.onclick=()=>{layout.order.splice(i,1);layout.order.splice(j,0,id);render();manage()}
+  })
+  el('list').append(row)
+ })
+ el('reset').onclick=()=>{layout=initial();render();manage()}
+}
+el('manage').onclick=manage
+el('settings').onclick=()=>{
+ modal('设置','<button id="limits" style="width:100%">充放电管理　15% – 80%　›</button>')
+ el('limits').onclick=()=>{
+  modal('充放电管理','<label>放电下限 <output id="lowVal"></output></label><input aria-label="放电下限" id="low" type="range" value="15"><label>充电上限 <output id="highVal"></output></label><input aria-label="充电上限" id="high" type="range" value="80"><small>仅预览布局，关闭后恢复示例值。实际范围以设备为准。</small>')
+  const sync=()=>{el('lowVal').value=el('low').value+'%';el('highVal').value=el('high').value+'%'}
+  el('low').oninput=()=>{el('low').value=Math.min(+el('low').value,+el('high').value-1);sync()}
+  el('high').oninput=()=>{el('high').value=Math.max(+el('high').value,+el('low').value+1);sync()}
+  sync()
+ }
+}
+render()
+</script>
+</html>
