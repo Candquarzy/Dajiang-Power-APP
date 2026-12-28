@@ -4,6 +4,8 @@
 
 **0.2.0 · 只读采样预览。** 支持通过 Android 测试工具读取 DJI Home 正在显示的真实功率。未取得 DJI 云端设备授权接口。无需在 Power Lite 登录，无网络权限，不下发电源指令。请继续使用 DJI Home 管理实际供电。
 
+另有独立的 [云端接入验证模块](cloud/README.md)，仅用于离线开发和测试。尚未接通 DJI Home 的个人账号、设备列表或写入接口，不包含在手机预览版中。
+
 ### 从 DJI Home 读取实测值
 
 在已获授权调试的 Android 手机上安装同一开发机签名的两个 APK。使用 JDK 21、Android SDK 36 和 ADB，Windows PowerShell 命令如下。
