@@ -1,5 +1,9 @@
 package io.github.powerlite
 
+import android.content.Intent
+import android.provider.Settings as SystemSettings
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -28,6 +32,7 @@ fun PowerHome() {
     var demo by rememberSaveable { mutableStateOf(false) }
     var sources by rememberSaveable { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
+    val connected by PanelReaderService.connected.collectAsState()
     LaunchedEffect(store) {
         store.changes.collectLatest { history = store.history() }
     }
@@ -37,19 +42,25 @@ fun PowerHome() {
         onDismissRequest = { sources = false },
         title = { Text("数据来源") },
         text = {
-            Column {
-                Text("DJI Home 只读采样", fontWeight = FontWeight.Bold)
-                Text("调试采样器运行时，仅记录前台电源面板中可见的数值。切回此页查看最近读数。输入与输出分别采集，离开面板后不补值。")
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(if (connected) "手机采集已开启" else "手机采集未连接",
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("无障碍服务仅在 DJI Home 电源面板可见时，约每 2 秒记录电量、温度、时长和功率。仅存本机，不截屏、不操作设备。锁屏或离开面板暂停。")
+                TextButton({
+                    context.startActivity(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS))
+                }) { Text(if (connected) "管理或关闭无障碍服务" else "去开启「Power Lite 电源只读采集」") }
+                Text("进入简体中文的 DJI Power 1000 V2 面板，分别在输入和输出页停留几秒，再回这里查看。")
+                val home = context.packageManager.getLaunchIntentForPackage(HOME_PACKAGE)
+                if (home != null) {
+                    FilledTonalButton({ demo = false; sources = false; context.startActivity(home) }) {
+                        Text("打开 DJI Home")
+                    }
+                } else Text("请先安装 DJI Home")
                 Spacer(Modifier.height(12.dp))
+                rows.lastOrNull()?.let { Text("最近读取  ${it.observed()}") }
                 Text("本机共载入 ${rows.size} 条记录。只适用于一台设备，更换设备前请清空。")
                 if (rows.isNotEmpty()) {
                     TextButton({ clearing = true; sources = false }) { Text("清空采样记录") }
-                }
-                TextButton({
-                    context.packageManager.getLaunchIntentForPackage("com.dji.home")?.let(context::startActivity)
-                    sources = false
-                }, enabled = context.packageManager.getLaunchIntentForPackage("com.dji.home") != null) {
-                    Text("打开 DJI Home")
                 }
             }
         },

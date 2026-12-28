@@ -1,0 +1,4 @@
+<resources>
+    <string name="reader_title">Power Lite 电源只读采集</string>
+    <string name="reader_description">开启后在屏幕解锁时每约 2 秒读取 DJI Home 前台电源面板的可见电量、温度、时长和功率。读数仅保存在手机上。离开面板暂停，不操作设备，不截屏，不联网。可随时在这里关闭。</string>
+</resources>

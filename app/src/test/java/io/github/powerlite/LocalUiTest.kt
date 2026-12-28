@@ -28,6 +28,14 @@ class LocalUiTest {
         ui.onNodeWithText("12 小时").assertExists()
     }
 
+    @Test fun readingRequiresExplicitSystemOptIn() {
+        ui.onNodeWithText("数据源").performClick()
+        ui.onNodeWithText("手机采集未连接").assertExists()
+        ui.onNodeWithText("去开启「Power Lite 电源只读采集」").assertExists()
+        ui.onNodeWithText("完成").performClick()
+        ui.onNodeWithText("数据来源").assertDoesNotExist()
+    }
+
     @Test fun noPowerChangeWhenCanceling() {
         ui.onNode(isToggleable()).performScrollTo().performClick()
         ui.onNodeWithText("取消").performClick()
