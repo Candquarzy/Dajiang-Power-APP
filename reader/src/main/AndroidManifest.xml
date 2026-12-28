@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="io.github.powerlite.debug.SEND_PANEL"/>
+    <application android:label="Power Lite · UI test" android:allowBackup="false"/>
+    <instrumentation android:name=".Meter" android:targetPackage="io.github.powerlite.reader"/>
+</manifest>

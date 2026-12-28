@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "io.github.powerlite"
     compileSdk = 36
+    sourceSets["main"].java.srcDir("../shared/src/main/java")
     defaultConfig {
         applicationId = "io.github.powerlite"
         minSdk = 28
