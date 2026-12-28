@@ -45,8 +45,9 @@ enum class Panel(val label: String) {
 fun Dashboard() {
     var enabled by rememberSaveable { mutableStateOf(true) }
     var confirm by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
     Column(
-        Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.safeDrawingPadding().verticalScroll(scroll).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -57,11 +58,7 @@ fun Dashboard() {
             }
         }
         Summary(enabled)
-        Panel.entries.forEach { panel ->
-            Surface(shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                    Text(panel.label, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
+        Panels(scroll) { panel ->
                     when (panel) {
                         Panel.TREND -> Trends()
                         Panel.AC -> {
@@ -75,8 +72,6 @@ fun Dashboard() {
                         Panel.USB -> Ports("A1", "A2", "C1", "C2")
                         Panel.SDC -> Ports("SDC 1", "SDC 2")
                     }
-                }
-            }
         }
     }
     if (confirm) AlertDialog(
