@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +48,8 @@ enum class Panel(val label: String) {
 fun Dashboard() {
     var enabled by rememberSaveable { mutableStateOf(true) }
     var confirm by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    if (settings) Settings { settings = false }
     val scroll = rememberScrollState()
     Column(
         Modifier.safeDrawingPadding().verticalScroll(scroll).padding(16.dp),
@@ -56,6 +61,7 @@ fun Dashboard() {
                 Text("POWER LITE", fontSize = 12.sp, letterSpacing = 2.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Text("DJI Power 1000 V2", fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
+            FilledTonalButton({ settings = true }) { Text("设置") }
         }
         Summary(enabled)
         Panels(scroll) { panel ->
@@ -107,7 +113,8 @@ private fun Ports(vararg names: String) {
 private fun Summary(enabled: Boolean) {
     val mint = Color(0xFF90F5C6)
     val muted = Color(0xFFC0DFDD)
-    Box(Modifier.fillMaxWidth().background(
+    val prefs by LocalContext.current.preferences.data.collectAsState(emptyPreferences())
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(
         Brush.linearGradient(listOf(Color(0xFF0F2937), Color(0xFF11544F))), RoundedCornerShape(26.dp)
     )) {
         Canvas(Modifier.matchParentSize()) {
@@ -119,7 +126,7 @@ private fun Summary(enabled: Boolean) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("77%", color = mint, fontSize = 55.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp)
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("28.1 °C", color = Color.White, fontWeight = FontWeight.Medium)
+                    Text(if (prefs[fahrenheit] == true) "82.6 °F" else "28.1 °C", color = Color.White, fontWeight = FontWeight.Medium)
                     Text(if (enabled) "AC 已开启" else "AC 已关闭", color = muted, fontSize = 13.sp)
                 }
             }
