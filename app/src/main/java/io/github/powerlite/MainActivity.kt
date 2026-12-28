@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class Panel(val label: String) {
-    AC("交流电"), USB("USB 输出"), SDC("SDC 接口")
+    TREND("功率趋势"), AC("交流电"), USB("USB 输出"), SDC("SDC 接口")
 }
 
 @Composable
@@ -63,6 +63,7 @@ fun Dashboard() {
                     Text(panel.label, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                     when (panel) {
+                        Panel.TREND -> Trends()
                         Panel.AC -> {
                             Metric("AC 输入合计", if (enabled) "228 W" else "31 W")
                             Row(verticalAlignment = Alignment.CenterVertically) {
