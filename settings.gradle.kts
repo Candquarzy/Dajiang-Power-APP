@@ -6,3 +6,4 @@ dependencyResolutionManagement {
 rootProject.name = "PowerLite"
 include(":app")
 include(":reader")
+include(":cloud")
