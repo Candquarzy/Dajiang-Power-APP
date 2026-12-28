@@ -39,11 +39,20 @@ private fun demoHistory(end: Long): List<Sample> = buildList {
 }
 
 @Composable
-fun Trends() {
+fun Trends(records: List<Reading> = emptyList()) {
     var period by rememberSaveable { mutableStateOf(Period.LIVE) }
-    val now = rememberSaveable { Instant.now().epochSecond }
-    val history by produceState<List<Sample>>(emptyList(), now) {
-        value = withContext(Dispatchers.Default) { demoHistory(now) }
+    val demo = records.isEmpty()
+    var output by rememberSaveable(demo) { mutableStateOf(records.lastOrNull()?.output ?: true) }
+    val demoEnd = rememberSaveable { Instant.now().epochSecond }
+    val now = records.lastOrNull()?.second ?: demoEnd
+    val history by produceState<List<Sample>>(emptyList(), records, output) {
+        value = emptyList()
+        value = withContext(Dispatchers.Default) {
+            if (demo) demoHistory(now) else records.filter { it.output == output }.map {
+                val w = it.watts.toDouble()
+                if (output) Sample(it.second, 0.0, w) else Sample(it.second, w, 0.0)
+            }
+        }
     }
     Column {
         val palette = MaterialTheme.colorScheme
@@ -58,21 +67,31 @@ fun Trends() {
                 }
             }
         }
-        if (history.isEmpty()) return@Column
-        val bins = remember(history, period) {
-            aggregate(history, intervals(period, history.first().second, now, zone), 360)
+        if (!demo) Row {
+            TextButton({ output = false }, enabled = output) { Text(if (output) "输入" else "● 输入") }
+            TextButton({ output = true }, enabled = !output) { Text(if (!output) "输出" else "● 输出") }
+        }
+        if (history.isEmpty()) {
+            if (!demo) Text("该方向暂无采样")
+            return@Column
+        }
+        val bins = remember(history, period, now, demo) {
+            val ranges = if (!demo && period == Period.LIVE) {
+                (now-120 until now step 2).map { Bucket(it, it+2) }
+            } else intervals(period, history.first().second, now, zone)
+            aggregate(history, ranges, if (demo) 360 else 5)
         }
         val seconds = bins.sumOf { it.seconds }
         if (seconds == 0L) {
-            Text("暂无记录")
+            Text("此时段没有连续采样，无法估算电量")
             return@Column
         }
         val teal = palette.primary
         val blue = if (isSystemInDarkTheme()) Color(0xFF9FB8FF) else Color(0xFF4965D5)
         val grid = palette.onSurface.copy(alpha = .09f)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("● 输入", color = teal, fontSize = 12.sp)
-            Text("● 输出", color = blue, fontSize = 12.sp)
+            if (demo || !output) Text("● 输入", color = teal, fontSize = 12.sp)
+            if (demo || output) Text("● 输出", color = blue, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             Text("平均功率 / W", fontSize = 12.sp, color = palette.onSurfaceVariant)
         }
@@ -99,26 +118,26 @@ fun Trends() {
                         previous = point
                     }
                 }
-                series(teal) { it.inputWh }
-                series(blue) { it.outputWh }
+                if (demo || !output) series(teal) { it.inputWh }
+                if (demo || output) series(blue) { it.outputWh }
             }
         }
         val fmt = DateTimeFormatter.ofPattern(if (period == Period.LIVE) "HH:mm" else "MM/dd HH:mm").withZone(zone)
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(fmt.format(Instant.ofEpochSecond(bins.first().start)), fontSize = 11.sp)
             Text(when(period) {
-                Period.LIVE -> "近 1 小时"
-                Period.DAY -> "今天"
-                Period.WEEK -> "本周"
-                Period.MONTH -> "本月"
+                Period.LIVE -> if (demo) "近 1 小时" else "采样末 2 分钟"
+                Period.DAY -> if (demo) "今天" else "采样日"
+                Period.WEEK -> if (demo) "本周" else "采样周"
+                Period.MONTH -> if (demo) "本月" else "采样月"
                 Period.ALL -> "自记录起"
             }, fontSize = 12.sp)
             Text(fmt.format(Instant.ofEpochSecond(now)), fontSize = 11.sp)
         }
         fun format(wh: Double) = String.format(Locale.ROOT, "%.3f 度", wh / 1000)
-        Metric("用电量 · 总输出", format(bins.sumOf { it.outputWh }))
-        Metric("输入电量", format(bins.sumOf { it.inputWh }))
-        Text("模拟历史 · 估算覆盖 ${100 * seconds / (now - bins.first().start)}% · UTC+8",
+        if (demo || output) Metric("用电量 · 总输出", format(bins.sumOf { it.outputWh }))
+        if (demo || !output) Metric("输入电量", format(bins.sumOf { it.inputWh }))
+        Text(if (demo) "模拟历史 · UTC+8" else "仅估算已记录时段 · 共 ${seconds} 秒 · UTC+8",
             fontSize = 12.sp, color = palette.onSurfaceVariant)
     }
 }

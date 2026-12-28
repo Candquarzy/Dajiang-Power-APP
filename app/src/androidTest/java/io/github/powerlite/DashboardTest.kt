@@ -3,12 +3,20 @@ package io.github.powerlite
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
+import org.junit.Before
 import org.junit.Test
 
 class DashboardTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
     private fun tap(text: String) = ui.onNodeWithText(text).performClick()
+    @Before fun useDemoControls() {
+        ui.waitUntil(10000) { ui.onAllNodesWithText("数据源").fetchSemanticsNodes().isNotEmpty() }
+        if (ui.onAllNodesWithText("设置").fetchSemanticsNodes().isEmpty()) {
+            tap("数据源")
+            tap("切换演示")
+        }
+    }
 
     @Test fun timersAndChargeLimitsAreNested() {
         ui.onNodeWithText("充放电管理").assertDoesNotExist()

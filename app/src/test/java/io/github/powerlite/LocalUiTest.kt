@@ -3,6 +3,7 @@ package io.github.powerlite
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -12,6 +13,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], qualifiers = "w411dp-h880dp")
 class LocalUiTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Before fun awaitDatabase() {
+        ui.waitUntil(10000) { ui.onAllNodesWithText("数据源").fetchSemanticsNodes().isNotEmpty() }
+    }
 
     @Test fun standbyOptionsAreNestedInSettings() {
         ui.onNodeWithText("设置").performClick()
