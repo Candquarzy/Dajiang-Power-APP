@@ -2,6 +2,7 @@ package io.github.powerlite
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Before
 import org.junit.Test
@@ -12,7 +13,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h880dp")
 class LocalUiTest {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    // Queue recompositions on the test clock when a background flow publishes data.
+    @OptIn(ExperimentalTestApi::class)
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>(effectContext = StandardTestDispatcher())
 
     @Before fun awaitDatabase() {
         ui.waitUntil(10000) { ui.onAllNodesWithText("数据源").fetchSemanticsNodes().isNotEmpty() }
